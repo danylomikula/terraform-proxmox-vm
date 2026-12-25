@@ -46,9 +46,11 @@ variable "vms" {
       type    = optional(string, "virtio")
       timeout = optional(string, "15m")
       wait_for_ip = optional(object({
-        disabled = optional(bool, false)
-        ipv4     = optional(bool, false)
-        ipv6     = optional(bool, false)
+        disabled   = optional(bool, false)
+        ipv4       = optional(bool, false)
+        ipv6       = optional(bool, false)
+        cidrs      = optional(list(string))
+        interfaces = optional(list(string))
       }))
     }))
 
@@ -492,9 +494,11 @@ variable "common_agent" {
     type    = optional(string)
     timeout = optional(string)
     wait_for_ip = optional(object({
-      disabled = optional(bool, false)
-      ipv4     = optional(bool, false)
-      ipv6     = optional(bool, false)
+      disabled   = optional(bool, false)
+      ipv4       = optional(bool, false)
+      ipv6       = optional(bool, false)
+      cidrs      = optional(list(string))
+      interfaces = optional(list(string))
     }))
   })
   default = null

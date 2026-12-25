@@ -435,9 +435,11 @@ resource "proxmox_virtual_environment_vm" "this" {
       dynamic "wait_for_ip" {
         for_each = agent.value.wait_for_ip != null ? [agent.value.wait_for_ip] : []
         content {
-          disabled = wait_for_ip.value.disabled
-          ipv4     = wait_for_ip.value.ipv4
-          ipv6     = wait_for_ip.value.ipv6
+          disabled   = wait_for_ip.value.disabled
+          ipv4       = wait_for_ip.value.ipv4
+          ipv6       = wait_for_ip.value.ipv6
+          cidrs      = wait_for_ip.value.cidrs
+          interfaces = wait_for_ip.value.interfaces
         }
       }
     }
