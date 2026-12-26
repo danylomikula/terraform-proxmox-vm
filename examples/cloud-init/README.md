@@ -19,7 +19,7 @@ This example demonstrates inline cloud-init with automatic SSH key generation, u
 
 ## Prerequisites
 - Proxmox VE API access.
-- Datastore `local` allows downloaded image storage.
+- Datastore `local` exists and has `import` content type enabled.
 - Datastore `local-zfs` exists for VM disks.
 
 ## Usage

@@ -43,5 +43,5 @@ terraform destroy \
 ## Notes
 
 - Read each example's local `README.md` for exact prerequisites and outputs.
-- File-based cloud-init examples require snippet-capable datastore (for example `local` with `snippets` enabled).
+- Examples that upload cloud-init files (`cloud-init-file`, `hybrid-cloud-init` and `complete`) require a snippet-capable datastore (for example `local` with `snippets` enabled) and SSH access to the node.
 - The `basic` example expects the Ubuntu ISO to already exist in Proxmox storage.

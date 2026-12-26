@@ -20,7 +20,8 @@ This example demonstrates file-based cloud-init with snippet uploads, automatic 
 
 ## Prerequisites
 - Proxmox VE API access.
-- Datastore `local` exists and has `snippets` content type enabled.
+- SSH access to the Proxmox node as `root` with a key loaded in `ssh-agent`: the provider uploads the cloud-init snippets over SSH. Set `proxmox_ssh_username` to use another user, which needs the [`sudo` rules from the provider documentation](https://registry.terraform.io/providers/bpg/proxmox/latest/docs#ssh-user).
+- Datastore `local` exists and has `import` and `snippets` content types enabled.
 - Datastore `local-zfs` exists for VM disks.
 - Cloud-init files exist:
   - `cloud-init/docker-01/user-data.yml`
@@ -78,6 +79,7 @@ No resources.
 | <a name="input_proxmox_api_token"></a> [proxmox\_api\_token](#input\_proxmox\_api\_token) | Proxmox API token. | `string` | n/a | yes |
 | <a name="input_proxmox_endpoint"></a> [proxmox\_endpoint](#input\_proxmox\_endpoint) | Proxmox API endpoint URL. | `string` | n/a | yes |
 | <a name="input_proxmox_insecure"></a> [proxmox\_insecure](#input\_proxmox\_insecure) | Skip TLS verification. | `bool` | `false` | no |
+| <a name="input_proxmox_ssh_username"></a> [proxmox\_ssh\_username](#input\_proxmox\_ssh\_username) | SSH user on the Proxmox node for uploading cloud-init snippets. | `string` | `"root"` | no |
 
 ## Outputs
 

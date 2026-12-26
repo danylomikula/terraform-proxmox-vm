@@ -14,3 +14,9 @@ variable "proxmox_insecure" {
   type        = bool
   default     = false
 }
+
+variable "proxmox_ssh_username" {
+  description = "SSH user on the Proxmox node for uploading cloud-init snippets."
+  type        = string
+  default     = "root"
+}

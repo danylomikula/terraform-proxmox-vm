@@ -54,13 +54,13 @@ variable "vms" {
       }))
     }))
 
-    # CPU.
+    # CPU. Without an architecture, a new VM uses that of the host and a clone that of its template. Setting architecture or affinity requires root@pam.
     cpu = optional(object({
       cores        = optional(number, 2)
       sockets      = optional(number, 1)
       hotplugged   = optional(number, 0)
       type         = optional(string, "x86-64-v3")
-      architecture = optional(string, "x86_64")
+      architecture = optional(string)
       flags        = optional(list(string))
       units        = optional(number)
       numa         = optional(bool, false)
@@ -210,7 +210,7 @@ variable "vms" {
       no_key_sharing = optional(bool, false)
     }))
 
-    # NUMA topology (list to support multiple NUMA nodes).
+    # NUMA topology (list to support multiple NUMA nodes). Always set hostnodes, otherwise every apply changes the VM.
     numa = optional(list(object({
       device    = string
       cpus      = string
@@ -230,7 +230,7 @@ variable "vms" {
       version      = optional(string)
     }))
 
-    # Random number generator. Requires root@pam.
+    # Random number generator. Requires root@pam before qemu-server 8.3.10.
     rng = optional(object({
       source    = string
       max_bytes = optional(number, 1024)

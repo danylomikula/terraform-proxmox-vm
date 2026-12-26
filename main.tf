@@ -78,7 +78,7 @@ locals {
         sockets      = 1
         hotplugged   = 0
         type         = "x86-64-v3"
-        architecture = "x86_64"
+        architecture = null
         flags        = null
         units        = null
         numa         = false
@@ -764,6 +764,9 @@ resource "proxmox_virtual_environment_vm" "this" {
   lifecycle {
     ignore_changes = [
       initialization,
+      # The provider cannot remove an architecture that is already set on a VM. Without
+      # this, VMs created with the former default x86_64 would restart on every apply.
+      cpu[0].architecture,
     ]
 
     precondition {

@@ -21,7 +21,7 @@ This is the end-to-end example showing full module composition:
 - Two NICs (second NIC VLAN `100`)
 - Two inline `ip_config` blocks
 - Inline `user_account`
-- QEMU agent enabled
+- QEMU agent enabled and installed through `vendor_data_file`
 - Generated SSH key
 
 ### k8s-worker-01
@@ -30,13 +30,15 @@ This is the end-to-end example showing full module composition:
 - One imported disk
 - Inherits common NIC defaults
 - Inline static IP + user
-- QEMU agent enabled
+- QEMU agent enabled and installed through `vendor_data_file`
 - Generated SSH key
 
 ## Prerequisites
 - Proxmox VE API access.
-- Datastore `local` for image downloads.
+- SSH access to the Proxmox node as `root` with a key loaded in `ssh-agent`: the provider uploads the cloud-init snippets over SSH. Set `proxmox_ssh_username` to use another user, which needs the [`sudo` rules from the provider documentation](https://registry.terraform.io/providers/bpg/proxmox/latest/docs#ssh-user).
+- Datastore `local` with `import` and `snippets` content types enabled, for image downloads and cloud-init files.
 - Datastore `local-lvm` for VM disks.
+- Internet access from the VMs to install the QEMU agent.
 
 ## Usage
 ```bash
@@ -89,6 +91,7 @@ No resources.
 | <a name="input_proxmox_api_token"></a> [proxmox\_api\_token](#input\_proxmox\_api\_token) | Proxmox API token. | `string` | n/a | yes |
 | <a name="input_proxmox_endpoint"></a> [proxmox\_endpoint](#input\_proxmox\_endpoint) | Proxmox API endpoint URL. | `string` | n/a | yes |
 | <a name="input_proxmox_insecure"></a> [proxmox\_insecure](#input\_proxmox\_insecure) | Skip TLS verification. | `bool` | `false` | no |
+| <a name="input_proxmox_ssh_username"></a> [proxmox\_ssh\_username](#input\_proxmox\_ssh\_username) | SSH user on the Proxmox node for uploading cloud-init snippets. | `string` | `"root"` | no |
 
 ## Outputs
 

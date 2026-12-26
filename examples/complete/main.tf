@@ -13,6 +13,12 @@ provider "proxmox" {
   endpoint  = var.proxmox_endpoint
   api_token = var.proxmox_api_token
   insecure  = var.proxmox_insecure
+
+  # Cloud-init snippets are uploaded over SSH. An API token does not cover it.
+  ssh {
+    agent    = true
+    username = var.proxmox_ssh_username
+  }
 }
 
 # Download cloud image.
@@ -123,6 +129,9 @@ module "vms" {
         user_account = {
           username = "admin"
         }
+
+        # The Ubuntu cloud image does not include the guest agent. Vendor data installs it.
+        vendor_data_file = "${path.module}/cloud-init/vendor-data.yml"
       }
 
       tags = ["kubernetes", "master"]
@@ -163,6 +172,9 @@ module "vms" {
         user_account = {
           username = "admin"
         }
+
+        # The Ubuntu cloud image does not include the guest agent. Vendor data installs it.
+        vendor_data_file = "${path.module}/cloud-init/vendor-data.yml"
       }
 
       tags = ["kubernetes", "worker"]

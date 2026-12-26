@@ -13,6 +13,12 @@ provider "proxmox" {
   endpoint  = var.proxmox_endpoint
   api_token = var.proxmox_api_token
   insecure  = var.proxmox_insecure
+
+  # Cloud-init snippets are uploaded over SSH. An API token does not cover it.
+  ssh {
+    agent    = true
+    username = var.proxmox_ssh_username
+  }
 }
 
 # Download Rocky Linux 10 cloud image.
@@ -71,8 +77,13 @@ module "vm" {
         vlan_id = 20
       }]
 
+      # The guest also gets an IPv6 address. Wait for the IPv4 one, which is in the outputs.
       agent = {
         enabled = true
+
+        wait_for_ip = {
+          ipv4 = true
+        }
       }
 
       rng = {

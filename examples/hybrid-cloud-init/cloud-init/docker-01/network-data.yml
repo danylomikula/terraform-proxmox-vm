@@ -2,11 +2,13 @@ version: 2
 ethernets:
   ens18:
     dhcp4: false
-    dhcp6: true
+    dhcp6: false
     addresses:
       - 10.20.55.178/16
       - fdec:eb7f:0b5c:20::178/64
-    gateway4: 10.20.0.1
+    routes:
+      - to: 0.0.0.0/0
+        via: 10.20.0.1
     nameservers:
       search:
         - lab.local
