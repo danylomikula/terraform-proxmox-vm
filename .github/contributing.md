@@ -22,10 +22,14 @@ To generate changelog, Pull Requests or Commits must have semantic and must foll
 
 - `feat:` for new features (minor version bump)
 - `fix:` for bug fixes (patch version bump)
+- `perf:` for performance improvements (patch version bump)
+- `revert:` for reverting an earlier change (patch version bump)
 - `docs:` for documentation and examples
+- `style:` for formatting
 - `refactor:` for code refactoring
 - `test:` for tests
+- `build:` for build tooling
 - `ci:` for CI purpose
 - `chore:` for chores stuff
 
-The `chore` prefix is skipped during changelog generation. It can be used for `chore: update changelog` commit message by example.
+Only the types with a version bump create a release and get into the changelog. Add `!` after any type for a breaking change (major version bump), for example `feat!:`. To raise the minimum version of Terraform or a provider, use `feat:` or `feat!:`.

@@ -1,16 +1,17 @@
 output "vms" {
-  description = "Map of VM resources with selected attributes (id, vm_id, name, node_name, tags, IPs, MACs)."
+  description = "Map of VM resources with selected attributes (id, vm_id, name, node_name, tags, interface names, IPs, MACs)."
   value = {
     for key, vm in proxmox_virtual_environment_vm.this : key => {
-      id             = vm.id
-      vm_id          = vm.vm_id
-      name           = vm.name
-      node_name      = vm.node_name
-      description    = vm.description
-      tags           = vm.tags
-      ipv4_addresses = vm.ipv4_addresses
-      ipv6_addresses = vm.ipv6_addresses
-      mac_addresses  = vm.mac_addresses
+      id                      = vm.id
+      vm_id                   = vm.vm_id
+      name                    = vm.name
+      node_name               = vm.node_name
+      description             = vm.description
+      tags                    = vm.tags
+      network_interface_names = vm.network_interface_names
+      ipv4_addresses          = vm.ipv4_addresses
+      ipv6_addresses          = vm.ipv6_addresses
+      mac_addresses           = vm.mac_addresses
     }
   }
 }
@@ -40,6 +41,13 @@ output "vm_mac_addresses" {
   description = "Map of VM names to their MAC addresses."
   value = {
     for key, vm in proxmox_virtual_environment_vm.this : key => vm.mac_addresses
+  }
+}
+
+output "vm_network_interface_names" {
+  description = "Map of VM names to their network interface names, in the order of the address lists."
+  value = {
+    for key, vm in proxmox_virtual_environment_vm.this : key => vm.network_interface_names
   }
 }
 

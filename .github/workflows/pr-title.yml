@@ -15,15 +15,10 @@ jobs:
     name: Validate PR Title
     runs-on: ubuntu-latest
     steps:
+      # Allows all Conventional Commits types, see .github/contributing.md.
       - name: Validate PR Title
         uses: amannn/action-semantic-pull-request@v6.1.4
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          types: |
-            fix
-            feat
-            docs
-            ci
-            chore
           requireScope: false

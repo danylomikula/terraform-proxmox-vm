@@ -164,8 +164,8 @@ locals {
       # Startup.
       startup = vm.startup
 
-      # Serial device.
-      serial_device = vm.serial_device
+      # Serial devices.
+      serial_devices = concat(vm.serial_device != null ? [vm.serial_device] : [], vm.serial_devices)
 
       # Clone.
       clone = vm.clone
@@ -192,7 +192,8 @@ locals {
       virtiofs = vm.virtiofs
 
       # Replication.
-      replication = vm.replication
+      replication  = vm.replication
+      replications = vm.replications
 
       # SSH key.
       ssh_key = vm.ssh_key
@@ -202,6 +203,7 @@ locals {
         datastore_id = coalesce(vm.initialization.datastore_id, var.common_datastore_id)
         interface    = vm.initialization.interface
         file_format  = vm.initialization.file_format
+        type         = vm.initialization.type
         upgrade      = vm.initialization.upgrade
         dns          = vm.initialization.dns != null ? vm.initialization.dns : var.common_dns
         ip_config    = vm.initialization.ip_config
@@ -212,11 +214,16 @@ locals {
         } : null
         user_data_file       = vm.initialization.user_data_file
         user_data_content    = vm.initialization.user_data_content
+        user_data_file_id    = vm.initialization.user_data_file_id
         network_data_file    = vm.initialization.network_data_file
         network_data_content = vm.initialization.network_data_content
+        network_data_file_id = vm.initialization.network_data_file_id
         vendor_data_file     = vm.initialization.vendor_data_file
+        vendor_data_content  = vm.initialization.vendor_data_content
+        vendor_data_file_id  = vm.initialization.vendor_data_file_id
         meta_data_file       = vm.initialization.meta_data_file
         meta_data_content    = vm.initialization.meta_data_content
+        meta_data_file_id    = vm.initialization.meta_data_file_id
       } : null
     }
   }
@@ -256,7 +263,7 @@ locals {
     for key, vm in local.vms_config : key => {
       node_name = vm.node_name
     }
-    if vm.initialization != null && vm.initialization.vendor_data_file != null
+    if vm.initialization != null && (vm.initialization.vendor_data_file != null || vm.initialization.vendor_data_content != null)
   })
 
   meta_data_snippets = nonsensitive({
@@ -296,10 +303,13 @@ resource "local_file" "public_key" {
 resource "proxmox_virtual_environment_file" "user_data" {
   for_each = local.user_data_snippets
 
-  node_name    = each.value.node_name
-  datastore_id = var.common_snippet_datastore_id
-  content_type = "snippets"
-  upload_mode  = var.common_snippet_upload_mode
+  node_name      = each.value.node_name
+  datastore_id   = var.common_snippet_datastore_id
+  content_type   = "snippets"
+  upload_mode    = var.common_snippet_upload_mode
+  file_mode      = var.common_snippet_file_mode
+  overwrite      = var.common_snippet_overwrite
+  timeout_upload = var.common_snippet_timeout_upload
 
   source_raw {
     # Content is resolved here (not in locals) so that sensitive values
@@ -317,10 +327,13 @@ resource "proxmox_virtual_environment_file" "user_data" {
 resource "proxmox_virtual_environment_file" "network_data" {
   for_each = local.network_data_snippets
 
-  node_name    = each.value.node_name
-  datastore_id = var.common_snippet_datastore_id
-  content_type = "snippets"
-  upload_mode  = var.common_snippet_upload_mode
+  node_name      = each.value.node_name
+  datastore_id   = var.common_snippet_datastore_id
+  content_type   = "snippets"
+  upload_mode    = var.common_snippet_upload_mode
+  file_mode      = var.common_snippet_file_mode
+  overwrite      = var.common_snippet_overwrite
+  timeout_upload = var.common_snippet_timeout_upload
 
   source_raw {
     data = (
@@ -335,13 +348,20 @@ resource "proxmox_virtual_environment_file" "network_data" {
 resource "proxmox_virtual_environment_file" "vendor_data" {
   for_each = local.vendor_data_snippets
 
-  node_name    = each.value.node_name
-  datastore_id = var.common_snippet_datastore_id
-  content_type = "snippets"
-  upload_mode  = var.common_snippet_upload_mode
+  node_name      = each.value.node_name
+  datastore_id   = var.common_snippet_datastore_id
+  content_type   = "snippets"
+  upload_mode    = var.common_snippet_upload_mode
+  file_mode      = var.common_snippet_file_mode
+  overwrite      = var.common_snippet_overwrite
+  timeout_upload = var.common_snippet_timeout_upload
 
   source_raw {
-    data      = file(local.vms_config[each.key].initialization.vendor_data_file)
+    data = (
+      local.vms_config[each.key].initialization.vendor_data_content != null
+      ? local.vms_config[each.key].initialization.vendor_data_content
+      : file(local.vms_config[each.key].initialization.vendor_data_file)
+    )
     file_name = "${each.key}-vendor-data.yml"
   }
 }
@@ -349,10 +369,13 @@ resource "proxmox_virtual_environment_file" "vendor_data" {
 resource "proxmox_virtual_environment_file" "meta_data" {
   for_each = local.meta_data_snippets
 
-  node_name    = each.value.node_name
-  datastore_id = var.common_snippet_datastore_id
-  content_type = "snippets"
-  upload_mode  = var.common_snippet_upload_mode
+  node_name      = each.value.node_name
+  datastore_id   = var.common_snippet_datastore_id
+  content_type   = "snippets"
+  upload_mode    = var.common_snippet_upload_mode
+  file_mode      = var.common_snippet_file_mode
+  overwrite      = var.common_snippet_overwrite
+  timeout_upload = var.common_snippet_timeout_upload
 
   source_raw {
     data = (
@@ -365,17 +388,20 @@ resource "proxmox_virtual_environment_file" "meta_data" {
 }
 
 locals {
-  vms_with_replication = {
-    for key, vm in local.vms_config : key => vm.replication
-    if vm.replication != null
-  }
+  # Job 0 is keyed by the VM name, further jobs by "<VM name>/<job number>".
+  replication_jobs = merge([
+    for key, vm in local.vms_config : merge(
+      vm.replication != null ? { (key) = merge(vm.replication, { vm = key, job = "0" }) } : {},
+      { for job, replication in vm.replications : (job == "0" ? key : "${key}/${job}") => merge(replication, { vm = key, job = job }) }
+    )
+  ]...)
 }
 
-# Replication jobs (one per VM that has replication configured).
+# Replication jobs.
 resource "proxmox_replication" "this" {
-  for_each = local.vms_with_replication
+  for_each = local.replication_jobs
 
-  id       = "${proxmox_virtual_environment_vm.this[each.key].vm_id}-0"
+  id       = "${proxmox_virtual_environment_vm.this[each.value.vm].vm_id}-${each.value.job}"
   target   = each.value.target
   type     = each.value.type
   schedule = each.value.schedule
@@ -601,9 +627,9 @@ resource "proxmox_virtual_environment_vm" "this" {
     }
   }
 
-  # Serial device.
+  # Serial devices (multiple).
   dynamic "serial_device" {
-    for_each = each.value.serial_device != null ? [each.value.serial_device] : []
+    for_each = each.value.serial_devices
     content {
       device = serial_device.value.device
     }
@@ -708,13 +734,14 @@ resource "proxmox_virtual_environment_vm" "this" {
       datastore_id = initialization.value.datastore_id
       interface    = initialization.value.interface
       file_format  = initialization.value.file_format
+      type         = initialization.value.type
       upgrade      = initialization.value.upgrade
 
-      # File-based cloud-init (auto-uploaded from local YAML files).
-      user_data_file_id    = contains(keys(proxmox_virtual_environment_file.user_data), each.key) ? proxmox_virtual_environment_file.user_data[each.key].id : null
-      network_data_file_id = contains(keys(proxmox_virtual_environment_file.network_data), each.key) ? proxmox_virtual_environment_file.network_data[each.key].id : null
-      vendor_data_file_id  = contains(keys(proxmox_virtual_environment_file.vendor_data), each.key) ? proxmox_virtual_environment_file.vendor_data[each.key].id : null
-      meta_data_file_id    = contains(keys(proxmox_virtual_environment_file.meta_data), each.key) ? proxmox_virtual_environment_file.meta_data[each.key].id : null
+      # File-based cloud-init (auto-uploaded from local YAML files) or IDs of existing snippets.
+      user_data_file_id    = contains(keys(proxmox_virtual_environment_file.user_data), each.key) ? proxmox_virtual_environment_file.user_data[each.key].id : initialization.value.user_data_file_id
+      network_data_file_id = contains(keys(proxmox_virtual_environment_file.network_data), each.key) ? proxmox_virtual_environment_file.network_data[each.key].id : initialization.value.network_data_file_id
+      vendor_data_file_id  = contains(keys(proxmox_virtual_environment_file.vendor_data), each.key) ? proxmox_virtual_environment_file.vendor_data[each.key].id : initialization.value.vendor_data_file_id
+      meta_data_file_id    = contains(keys(proxmox_virtual_environment_file.meta_data), each.key) ? proxmox_virtual_environment_file.meta_data[each.key].id : initialization.value.meta_data_file_id
 
       # Inline DNS.
       dynamic "dns" {
@@ -769,8 +796,9 @@ resource "proxmox_virtual_environment_vm" "this" {
       cpu[0].architecture,
     ]
 
+    # A clone gets the EFI disk of its template, and SEV-SNP does not use one.
     precondition {
-      condition     = each.value.bios != "ovmf" || each.value.efi_disk != null
+      condition     = each.value.bios != "ovmf" || each.value.efi_disk != null || each.value.clone != null || try(each.value.amd_sev.type, null) == "snp"
       error_message = "EFI disk is required when BIOS is ovmf. Set vms[\"<name>\"].efi_disk or common_efi_disk."
     }
   }

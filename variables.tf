@@ -180,10 +180,13 @@ variable "vms" {
       down_delay = optional(number)
     }))
 
-    # Serial devices.
+    # Serial devices: serial_device for a single one, serial_devices for more. Proxmox allows up to 4 per VM.
     serial_device = optional(object({
       device = optional(string, "socket")
     }))
+    serial_devices = optional(list(object({
+      device = optional(string, "socket")
+    })), [])
 
     # Clone (for creating VMs from existing templates/VMs).
     clone = optional(object({
@@ -253,7 +256,7 @@ variable "vms" {
       expose_xattr = optional(bool)
     })), [])
 
-    # Replication job (proxmox_replication).
+    # Replication jobs (proxmox_replication): replication is job 0, replications adds more, keyed by job number.
     replication = optional(object({
       target   = string
       type     = optional(string, "local")
@@ -262,6 +265,14 @@ variable "vms" {
       comment  = optional(string)
       disable  = optional(bool, false)
     }))
+    replications = optional(map(object({
+      target   = string
+      type     = optional(string, "local")
+      schedule = optional(string, "*/15")
+      rate     = optional(number)
+      comment  = optional(string)
+      disable  = optional(bool, false)
+    })), {})
 
     # SSH key generation. Set to {} to generate a key pair with defaults. Auto-injects public key into initialization.user_account.keys.
     ssh_key = optional(object({
@@ -276,6 +287,7 @@ variable "vms" {
       datastore_id = optional(string)
       interface    = optional(string)
       file_format  = optional(string)
+      type         = optional(string)
       upgrade      = optional(bool)
 
       # Inline DNS configuration.
@@ -313,7 +325,15 @@ variable "vms" {
       # Takes precedence over the corresponding *_file variable.
       user_data_content    = optional(string)
       network_data_content = optional(string)
+      vendor_data_content  = optional(string)
       meta_data_content    = optional(string)
+
+      # ID-based cloud-init: snippets that are already on a datastore, for example "local:snippets/vendor-data.yml".
+      # On a clone, an empty string in any of them removes the cloud-init files inherited from the template.
+      user_data_file_id    = optional(string)
+      network_data_file_id = optional(string)
+      vendor_data_file_id  = optional(string)
+      meta_data_file_id    = optional(string)
     }))
   }))
   default = {}
@@ -362,22 +382,41 @@ variable "vms" {
     condition = alltrue([
       for key, vm in var.vms :
       vm.initialization == null ? true : !(
-        vm.initialization.user_account != null &&
-        (vm.initialization.user_data_file != null || vm.initialization.user_data_content != null)
+        vm.initialization.user_account != null && (
+          vm.initialization.user_data_file != null ||
+          vm.initialization.user_data_content != null ||
+          (vm.initialization.user_data_file_id != null && vm.initialization.user_data_file_id != "")
+        )
       )
     ])
-    error_message = "initialization.user_account conflicts with initialization.user_data_file and initialization.user_data_content."
+    error_message = "initialization.user_account conflicts with initialization.user_data_file, user_data_content and user_data_file_id."
   }
 
   validation {
     condition = alltrue([
       for key, vm in var.vms :
       vm.initialization == null ? true : !(
-        length(vm.initialization.ip_config) > 0 &&
-        (vm.initialization.network_data_file != null || vm.initialization.network_data_content != null)
+        length(vm.initialization.ip_config) > 0 && (
+          vm.initialization.network_data_file != null ||
+          vm.initialization.network_data_content != null ||
+          (vm.initialization.network_data_file_id != null && vm.initialization.network_data_file_id != "")
+        )
       )
     ])
-    error_message = "initialization.network_data_file/network_data_content conflicts with initialization.ip_config."
+    error_message = "initialization.ip_config conflicts with initialization.network_data_file, network_data_content and network_data_file_id."
+  }
+
+  validation {
+    condition = alltrue([
+      for key, vm in var.vms :
+      vm.initialization == null ? true : alltrue([
+        vm.initialization.user_data_file_id == null || (vm.initialization.user_data_file == null && vm.initialization.user_data_content == null),
+        vm.initialization.network_data_file_id == null || (vm.initialization.network_data_file == null && vm.initialization.network_data_content == null),
+        vm.initialization.vendor_data_file_id == null || (vm.initialization.vendor_data_file == null && vm.initialization.vendor_data_content == null),
+        vm.initialization.meta_data_file_id == null || (vm.initialization.meta_data_file == null && vm.initialization.meta_data_content == null),
+      ])
+    ])
+    error_message = "Each initialization.*_data_file_id conflicts with the *_data_file and *_data_content of the same kind."
   }
 
   validation {
@@ -399,6 +438,16 @@ variable "vms" {
       ])
     ])
     error_message = "disks[*].queues must be 2 or greater."
+  }
+
+  validation {
+    condition = alltrue([
+      for key, vm in var.vms : alltrue([
+        for job, replication in vm.replications :
+        can(regex("^(0|[1-9][0-9]*)$", job)) && (job != "0" || vm.replication == null)
+      ])
+    ])
+    error_message = "The keys of replications must be job numbers, and job 0 must not be set in both replication and replications."
   }
 }
 
@@ -447,6 +496,24 @@ variable "common_snippet_upload_mode" {
     condition     = contains(["stream", "sftp"], var.common_snippet_upload_mode)
     error_message = "common_snippet_upload_mode must be one of: stream, sftp."
   }
+}
+
+variable "common_snippet_file_mode" {
+  description = "File mode of the uploaded cloud-init snippet files in octal format, for example `0600` if they contain secrets. By default, the mode is not changed. In upload mode `stream`, a non-root SSH user needs an additional `sudo` rule for this, see the provider documentation."
+  type        = string
+  default     = null
+}
+
+variable "common_snippet_overwrite" {
+  description = "Whether to overwrite cloud-init snippet files that already exist on the datastore."
+  type        = bool
+  default     = true
+}
+
+variable "common_snippet_timeout_upload" {
+  description = "Timeout for uploading a cloud-init snippet file, in seconds."
+  type        = number
+  default     = 1800
 }
 
 variable "common_dns" {
